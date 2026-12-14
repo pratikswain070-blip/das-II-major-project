@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Case Study 64 | Offline Connectivity Visualizer</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --border: #d7dee8;
+      --text: #1b2430;
+      --muted: #526071;
+      --accent: #1d4ed8;
+      --accent-soft: #eef4ff;
+      --pass-bg: #e6f6ec;
+      --pass-fg: #146c38;
+      --fail-bg: #fdecec;
+      --fail-fg: #b42318;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    :where(button, select):focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    header {
+      background: var(--surface);
+      border-block-end: 1px solid var(--border);
+      padding: 1rem 1.5rem;
+    }
+
+    .container {
+      max-inline-size: 1080px;
+      margin-inline: auto;
+    }
+
+    h1 { margin: 0 0 0.2rem; font-size: 1.35rem; }
+    h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 0.92rem; }
+
+    main { padding: 1.25rem 1.5rem 2.5rem; display: grid; gap: 1.25rem; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.15rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      margin-block-end: 1rem;
+    }
+
+    select, .btn {
+      min-block-size: 38px;
+      padding: 0.4rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font: inherit;
+      font-size: 0.9rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .btn { font-weight: 600; cursor: pointer; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .split {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.15rem;
+      align-items: start;
+    }
+
+    .graph-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fbfcfe;
+      padding: 0.5rem;
+      display: grid;
+      place-items: center;
+    }
+
+    svg#graph-svg {
+      inline-size: 100%;
+      max-inline-size: 380px;
+      block-size: auto;
+      display: block;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      margin-block-start: 0.6rem;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .state-banner {
+      padding: 0.75rem 0.9rem;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      margin-block-end: 0.85rem;
+      font-size: 0.92rem;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      inline-size: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th, td {
+      padding: 0.5rem 0.75rem;
+      text-align: start;
+      border-block-end: 1px solid var(--border);
+    }
+
+    thead th { background: #f1f5f9; }
+    tr.active-row { background: var(--accent-soft); }
+    tbody tr.clickable { cursor: pointer; }
+
+    .badge {
+      display: inline-block;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .badge-pass { background: var(--pass-bg); color: var(--pass-fg); }
+    .badge-fail { background: var(--fail-bg); color: var(--fail-fg); }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1rem;
+    }
+
+    figure {
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem;
+      background: #fff;
+    }
+
+    figure img { inline-size: 100%; block-size: auto; display: block; }
+    figcaption { margin-block-start: 0.45rem; font-size: 0.84rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>Case Study 64: Offline Connectivity After Edge Removals</h1>
+      <p class="subtitle">Visualizing Reverse Processing + DSU vs. Repeated BFS Recomputation</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. GRAPH & TIMELINE VISUAL -->
+    <section class="card">
+      <h2>1. Graph State &amp; Step-by-Step Timeline</h2>
+      <div class="controls">
+        <label for="preset-select"><strong>Example:</strong></label>
+        <select id="preset-select">
+          <option value="sample">Specification Chain (N=5)</option>
+          <option value="transition">Chain True-to-False (N=5)</option>
+          <option value="bridge">Bridge Edge (N=6)</option>
+          <option value="parallel">Parallel Edges (N=3)</option>
+        </select>
+        <button type="button" class="btn" id="prev-btn" disabled>Previous</button>
+        <button type="button" class="btn" id="next-btn" disabled>Next</button>
+        <span id="step-counter" class="subtitle"></span>
+      </div>
+
+      <div class="split">
+        <div>
+          <div class="graph-box">
+            <svg id="graph-svg" viewBox="0 0 360 270" role="img" aria-label="Graph component diagram"></svg>
+          </div>
+          <div class="legend">
+            <span>Blue line: active link</span>
+            <span>Dashed red: removed here</span>
+            <span>Gold ring: queried pair</span>
+          </div>
+        </div>
+
+        <div>
+          <div id="state-banner" class="state-banner">Loading...</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Step</th>
+                  <th scope="col">Removed</th>
+                  <th scope="col">Query</th>
+                  <th scope="col">BFS</th>
+                  <th scope="col">Reverse DSU</th>
+                </tr>
+              </thead>
+              <tbody id="timeline-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. BENCHMARK TABLE -->
+    <section class="card">
+      <div class="controls" style="justify-content: space-between; margin-block-end: 0.75rem;">
+        <h2 style="margin: 0;">2. Measured Benchmark Results <span class="badge badge-pass">15/15 Deterministic + 100/100 Random PASS</span></h2>
+        <button type="button" class="btn" id="run-bench-btn">Run Live Benchmark</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Dataset</th>
+              <th scope="col">Vertices (V)</th>
+              <th scope="col">Edges (E)</th>
+              <th scope="col">Removals (Q)</th>
+              <th scope="col">Algorithm</th>
+              <th scope="col">Avg Time (s)</th>
+              <th scope="col">Peak Memory (KB)</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody id="bench-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. COMPARISON CHARTS -->
+    <section class="card">
+      <h2>3. Performance Comparison Graphs</h2>
+      <div class="charts-grid">
+        <figure>
+          <img id="chart-runtime" src="/graphs/runtime_comparison.png" alt="Vertices vs Average Execution Time">
+          <figcaption>Dataset Size (V) vs Execution Time</figcaption>
+        </figure>
+        <figure>
+          <img id="chart-removals" src="/graphs/removals_comparison.png" alt="Removals vs Average Execution Time">
+          <figcaption>Edge Removals (Q) vs Execution Time</figcaption>
+        </figure>
+        <figure>
+          <img id="chart-memory" src="/graphs/memory_comparison.png" alt="Peak Traced Memory Comparison">
+          <figcaption>Peak Traced Memory (KB)</figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const PRESETS = {
+      sample: {
+        num_vertices: 5,
+        initial_edges: [[0,1], [1,2], [2,3], [3,4]],
+        removals: [[1,2], [3,4], [0,1]],
+        queries: [[0,4], [0,4], [0,4]]
+      },
+      transition: {
+        num_vertices: 5,
+        initial_edges: [[0,1], [1,2], [2,3], [3,4]],
+        removals: [[3,4], [1,2], [0,1]],
+        queries: [[0,3], [0,3], [0,1]]
+      },
+      bridge: {
+        num_vertices: 6,
+        initial_edges: [[0,1], [1,2], [2,0], [3,4], [4,5], [5,3], [2,3]],
+        removals: [[0,1], [2,3], [4,5]],
+        queries: [[0,5], [0,5], [3,4]]
+      },
+      parallel: {
+        num_vertices: 3,
+        initial_edges: [[0,1], [1,0], [1,2]],
+        removals: [[0,1], [1,0], [0,1], [1,2]],
+        queries: [[0,2], [0,2], [0,1], [1,2]]
+      }
+    };
+
+    const COLORS = ["#2563eb", "#16a34a", "#dc2626", "#9333ea", "#ea580c", "#0891b2"];
+    let traceData = null;
+    let currentStep = 0;
+
+    function clearEl(el) {
+      while (el.firstChild) el.removeChild(el.firstChild);
+    }
+
+    function cell(text, boolBadge) {
+      const td = document.createElement("td");
+      if (boolBadge === true || boolBadge === false) {
+        const span = document.createElement("span");
+        span.className = boolBadge ? "badge badge-pass" : "badge badge-fail";
+        span.textContent = boolBadge ? "True" : "False";
+        td.appendChild(span);
+      } else {
+        td.textContent = text;
+      }
+      return td;
+    }
+
+    function findRoots(n, edges) {
+      const p = Array.from({ length: n }, (_, i) => i);
+      const find = (x) => (p[x] === x ? x : (p[x] = find(p[x])));
+      for (const [u, v] of edges) {
+        const ru = find(u), rv = find(v);
+        if (ru !== rv) p[rv] = ru;
+      }
+      return Array.from({ length: n }, (_, i) => find(i));
+    }
+
+    function drawGraph(n, stepData, highlightQuery) {
+      const svg = document.getElementById("graph-svg");
+      clearEl(svg);
+
+      const cx = 180, cy = 135, radius = n <= 2 ? 70 : 95;
+      const pos = Array.from({ length: n }, (_, i) => {
+        const angle = (2 * Math.PI * i) / Math.max(1, n) - Math.PI / 2;
+        return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };
+      });
+
+      const seen = {};
+      for (const [u, v] of stepData.active_edges) {
+        if (u === v) continue;
+        const key = u < v ? `${u}-${v}` : `${v}-${u}`;
+        seen[key] = (seen[key] || 0) + 1;
+        const offset = (seen[key] - 1) * 8;
+        const dx = pos[v].x - pos[u].x, dy = pos[v].y - pos[u].y;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = (-dy / len) * offset, ny = (dx / len) * offset;
+
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", pos[u].x + nx);
+        line.setAttribute("y1", pos[u].y + ny);
+        line.setAttribute("x2", pos[v].x + nx);
+        line.setAttribute("y2", pos[v].y + ny);
+        line.setAttribute("stroke", "#2563eb");
+        line.setAttribute("stroke-width", "3");
+        svg.appendChild(line);
+      }
+
+      if (stepData.removed_edge && stepData.removed_edge[0] !== stepData.removed_edge[1]) {
+        const [ru, rv] = stepData.removed_edge;
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", pos[ru].x);
+        line.setAttribute("y1", pos[ru].y);
+        line.setAttribute("x2", pos[rv].x);
+        line.setAttribute("y2", pos[rv].y);
+        line.setAttribute("stroke", "#dc2626");
+        line.setAttribute("stroke-width", "2.5");
+        line.setAttribute("stroke-dasharray", "6 5");
+        svg.appendChild(line);
+      }
+
+      const roots = findRoots(n, stepData.active_edges);
+      const uniqueRoots = [...new Set(roots)];
+      const queryNodes = new Set(highlightQuery || stepData.query || []);
+
+      for (let i = 0; i < n; i++) {
+        if (queryNodes.has(i)) {
+          const ring = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          ring.setAttribute("cx", pos[i].x);
+          ring.setAttribute("cy", pos[i].y);
+          ring.setAttribute("r", "22");
+          ring.setAttribute("fill", "none");
+          ring.setAttribute("stroke", "#eab308");
+          ring.setAttribute("stroke-width", "3.5");
+          svg.appendChild(ring);
+        }
+
+        const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        c.setAttribute("cx", pos[i].x);
+        c.setAttribute("cy", pos[i].y);
+        c.setAttribute("r", "17");
+        c.setAttribute("fill", COLORS[uniqueRoots.indexOf(roots[i]) % COLORS.length]);
+        c.setAttribute("stroke", "#fff");
+        c.setAttribute("stroke-width", "2.5");
+        svg.appendChild(c);
+
+        const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        t.setAttribute("x", pos[i].x);
+        t.setAttribute("y", pos[i].y + 5);
+        t.setAttribute("text-anchor", "middle");
+        t.setAttribute("fill", "#fff");
+        t.setAttribute("font-size", "13");
+        t.setAttribute("font-weight", "bold");
+        t.textContent = String(i);
+        svg.appendChild(t);
+      }
+    }
+
+    function getState0Connected(trace) {
+      if (trace.forward_steps.length <= 1) return null;
+      const q0 = trace.forward_steps[1].query;
+      const roots0 = findRoots(trace.num_vertices, trace.forward_steps[0].active_edges);
+      return {
+        query: q0,
+        connected: roots0[q0[0]] === roots0[q0[1]]
+      };
+    }
+
+    function showStep(idx) {
+      currentStep = idx;
+      const steps = traceData.forward_steps;
+      const s = steps[idx];
+      const state0Info = getState0Connected(traceData);
+      const queryToHighlight = idx === 0 && state0Info ? state0Info.query : s.query;
+      drawGraph(traceData.num_vertices, s, queryToHighlight);
+
+      document.getElementById("step-counter").textContent = `State ${idx} of ${steps.length - 1}`;
+      document.getElementById("prev-btn").disabled = idx === 0;
+      document.getElementById("next-btn").disabled = idx === steps.length - 1;
+
+      const banner = document.getElementById("state-banner");
+      if (idx === 0) {
+        if (state0Info) {
+          banner.textContent =
+            `State 0 (Initial graph before removals)  |  Query (${state0Info.query[0]}, ${state0Info.query[1]}) -> ${state0Info.connected ? "True (Connected)" : "False"}. Click Next to remove edges.`;
+        } else {
+          banner.textContent = "State 0: Initial graph before any edges are removed.";
+        }
+      } else {
+        const dsuAns = traceData.dsu_answers[idx - 1];
+        banner.textContent =
+          `${s.label}  |  Query (${s.query[0]}, ${s.query[1]})  ->  BFS: ${s.answer}, Reverse DSU: ${dsuAns}`;
+      }
+
+      document.querySelectorAll("#timeline-tbody tr").forEach((tr) => {
+        tr.classList.toggle("active-row", Number(tr.dataset.step) === idx);
+      });
+    }
+
+    async function loadPreset(key) {
+      const resp = await fetch("/api/trace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(PRESETS[key])
+      });
+      traceData = await resp.json();
+
+      const tbody = document.getElementById("timeline-tbody");
+      clearEl(tbody);
+
+      // Show State 0 (before removals) so initial connectivity matches the graph diagram
+      const state0Info = getState0Connected(traceData);
+      if (state0Info) {
+        const tr0 = document.createElement("tr");
+        tr0.className = "clickable";
+        tr0.dataset.step = "0";
+        tr0.addEventListener("click", () => showStep(0));
+        tr0.appendChild(cell("State 0 (Initial)"));
+        tr0.appendChild(cell("None"));
+        tr0.appendChild(cell(`(${state0Info.query[0]}, ${state0Info.query[1]})`));
+        tr0.appendChild(cell(null, state0Info.connected));
+        tr0.appendChild(cell(null, state0Info.connected));
+        tbody.appendChild(tr0);
+      }
+
+      for (let i = 1; i < traceData.forward_steps.length; i++) {
+        const fwd = traceData.forward_steps[i];
+        const tr = document.createElement("tr");
+        tr.className = "clickable";
+        tr.dataset.step = String(i);
+        tr.addEventListener("click", () => showStep(i));
+        tr.appendChild(cell(`State ${i}`));
+        tr.appendChild(cell(`(${fwd.removed_edge[0]}, ${fwd.removed_edge[1]})`));
+        tr.appendChild(cell(`(${fwd.query[0]}, ${fwd.query[1]})`));
+        tr.appendChild(cell(null, fwd.answer));
+        tr.appendChild(cell(null, traceData.dsu_answers[i - 1]));
+        tbody.appendChild(tr);
+      }
+
+      showStep(0);
+    }
+
+    function renderBenchmarkRows(rows) {
+      const tbody = document.getElementById("bench-tbody");
+      clearEl(tbody);
+
+      for (const row of rows) {
+        const tr = document.createElement("tr");
+        tr.appendChild(cell(row.dataset));
+        tr.appendChild(cell(row.vertices));
+        tr.appendChild(cell(row.initial_edges));
+        tr.appendChild(cell(row.removals));
+        tr.appendChild(cell(row.algorithm));
+        tr.appendChild(cell(Number(row.avg_time_sec).toFixed(6)));
+        tr.appendChild(cell(Number(row.peak_memory_kb).toFixed(2)));
+        const td = document.createElement("td");
+        const span = document.createElement("span");
+        span.className = row.correctness === "PASS" ? "badge badge-pass" : "badge badge-fail";
+        span.textContent = row.correctness;
+        td.appendChild(span);
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function loadBenchmarks() {
+      const resp = await fetch("/api/benchmarks");
+      const data = await resp.json();
+      renderBenchmarkRows(data.rows);
+    }
+
+    document.getElementById("run-bench-btn").addEventListener("click", async () => {
+      const btn = document.getElementById("run-bench-btn");
+      btn.disabled = true;
+      btn.textContent = "Running Benchmarks...";
+      try {
+        const resp = await fetch("/api/run-benchmarks", { method: "POST", body: "{}" });
+        const data = await resp.json();
+        if (resp.ok && data.rows) {
+          renderBenchmarkRows(data.rows);
+          const ts = Date.now();
+          document.getElementById("chart-runtime").src = `/graphs/runtime_comparison.png?t=${ts}`;
+          document.getElementById("chart-removals").src = `/graphs/removals_comparison.png?t=${ts}`;
+          document.getElementById("chart-memory").src = `/graphs/memory_comparison.png?t=${ts}`;
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run Live Benchmark";
+      }
+    });
+
+    document.getElementById("preset-select").addEventListener("change", (e) => loadPreset(e.target.value));
+    document.getElementById("prev-btn").addEventListener("click", () => { if (currentStep > 0) showStep(currentStep - 1); });
+    document.getElementById("next-btn").addEventListener("click", () => { if (traceData && currentStep < traceData.forward_steps.length - 1) showStep(currentStep + 1); });
+
+    loadPreset("sample");
+    loadBenchmarks();
+  </script>
+</body>
+</html>

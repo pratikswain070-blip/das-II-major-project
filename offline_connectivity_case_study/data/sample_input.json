@@ -1,0 +1,21 @@
+{
+  "description": "Sample 5-vertex chain graph connectivity case study input from specification",
+  "num_vertices": 5,
+  "initial_edges": [
+    [0, 1],
+    [1, 2],
+    [2, 3],
+    [3, 4]
+  ],
+  "removals": [
+    [1, 2],
+    [3, 4],
+    [0, 1]
+  ],
+  "queries": [
+    [0, 4],
+    [0, 4],
+    [0, 4]
+  ],
+  "expected_results": [false, false, false]
+}

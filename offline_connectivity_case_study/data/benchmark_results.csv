@@ -1,0 +1,11 @@
+dataset,vertices,initial_edges,removals,algorithm,avg_time_sec,peak_memory_kb,correctness
+Small,100,200,50,Reverse DSU,9.1e-05,13.54,PASS
+Small,100,200,50,BFS Recomputation,0.000222,52.42,PASS
+Medium,500,1000,250,Reverse DSU,0.000529,54.04,PASS
+Medium,500,1000,250,BFS Recomputation,0.006249,248.86,PASS
+Large,1000,3000,500,Reverse DSU,0.001414,283.03,PASS
+Large,1000,3000,500,BFS Recomputation,0.025847,801.56,PASS
+Very Large,5000,10000,2000,Reverse DSU,0.004863,1171.27,PASS
+Very Large,5000,10000,2000,BFS Recomputation,0.555426,2794.76,PASS
+Extra Large,10000,20000,5000,Reverse DSU,0.010406,2562.91,PASS
+Extra Large,10000,20000,5000,BFS Recomputation,2.905766,5764.09,PASS
